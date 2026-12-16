@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  handle       String   @unique
+  avatarUrl    String?
+  bio          String   @default("")
+  location     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  recipes       Recipe[]
+  favorites     Favorite[]
+  sharedRecipes SharedRecipe[]
+
+  @@map("users")
+}
+
+model Recipe {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  imageUrl        String?
+  category        String   @default("Món chính")
+  difficulty      String   @default("Dễ")
+  prepTimeMinutes Int      @default(15)
+  cookTimeMinutes Int      @default(30)
+  servings        Int      @default(2)
+  isPublic        Boolean  @default(true)
+  tags            String[] @default([])
+  likesCount      Int      @default(0)
+  clonedFromId    String?
+  authorId        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  ingredients   Ingredient[]
+  steps         Step[]
+  favorites     Favorite[]
+  sharedRecipes SharedRecipe[]
+
+  @@index([authorId])
+  @@index([isPublic, createdAt])
+  @@index([category])
+  @@map("recipes")
+}
+
+model Ingredient {
+  id             String  @id @default(cuid())
+  recipeId       String
+  name           String
+  normalizedName String
+  amount         Float?
+  unit           String
+  normalizedUnit String
+  note           String?
+  category       String  @default("Khác")
+  order          Int     @default(0)
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+  @@index([normalizedName])
+  @@map("ingredients")
+}
+
+model Step {
+  id           String  @id @default(cuid())
+  recipeId     String
+  order        Int
+  title        String?
+  instruction  String
+  timerSeconds Int?
+  tip          String?
+  imageUrl     String?
+
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@index([recipeId, order])
+  @@map("steps")
+}
+
+model SharedRecipe {
+  id          String    @id @default(cuid())
+  shortCode   String    @unique
+  recipeId    String
+  createdById String
+  viewsCount  Int       @default(0)
+  clonesCount Int       @default(0)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipe    Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([recipeId])
+  @@index([createdById])
+  @@map("shared_recipes")
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  recipeId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, recipeId])
+  @@index([userId])
+  @@index([recipeId])
+  @@map("favorites")
+}
